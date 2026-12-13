@@ -30,7 +30,7 @@ class ReAnime implements AnimeProvider {
   @override
   Future<List<Map<String, String?>>> search(String query) async {
     final res = await get(
-      Uri.parse('$_apiUrl/search?limit=10&typeahead=1&q=$query'),
+      Uri.parse('$_apiUrl/search?limit=10&typeahead=1&q=${Uri.encodeQueryComponent(query.trim())}'),
       headers: _headers,
       cacheDuration: const Duration(minutes: 5),
     );
@@ -39,7 +39,10 @@ class ReAnime implements AnimeProvider {
       throw Exception("Request failed. status: ${res.statusCode}");
     }
 
-    final List<Map<String, dynamic>> searchResults = List.castFrom(jsonDecode(res.body)['results']);
+    final decoded = jsonDecode(res.body);
+    final rawResults = decoded is Map ? decoded['results'] : null;
+    if (rawResults is! List) return [];
+    final List<Map<String, dynamic>> searchResults = List.castFrom(rawResults);
 
     final results = <Map<String, String>>[];
 

@@ -25,12 +25,17 @@ class Gojo extends AnimeProvider {
   @override
   Future<List<Map<String, String>>> search(String query) async {
     final res = await get(
-      Uri.parse("$apiUrl/search/?query=$query"),
+      Uri.parse("$apiUrl/search/?query=${Uri.encodeQueryComponent(query.trim())}"),
       headers: headers,
       cacheDuration: const Duration(minutes: 5),
     );
-    final List<Map<String, dynamic>> json =
-        List.castFrom(jsonDecode(res.body)['results']);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception("Gojo search failed (HTTP ${res.statusCode})");
+    }
+    final decoded = jsonDecode(res.body);
+    final rawResults = decoded is Map ? decoded['results'] : null;
+    if (rawResults is! List) return [];
+    final List<Map<String, dynamic>> json = List.castFrom(rawResults);
     final List<Map<String, String>> sr = [];
     for (final item in json) {
       sr.add({

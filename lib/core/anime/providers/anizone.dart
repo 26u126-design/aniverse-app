@@ -9,25 +9,23 @@ class AniZone extends AnimeProvider {
 
   @override
   Future<List<Map<String, String?>>> search(String query) async {
-    final url = "$baseUrl/anime?search=$query";
+    final encoded = Uri.encodeQueryComponent(query.trim());
+    final url = "$baseUrl/anime?search=$encoded";
     final res = await get(
       Uri.parse(url),
       cacheDuration: const Duration(minutes: 5),
     );
 
-    final doc = parse(res.body);
-    // final grid = doc.querySelector("ul.grid.grid-cols-1.gap-4");
-    // if (grid == null) {
-    //   throw Exception("Got list of children as null.");
-    // }
-    // final children = grid.querySelectorAll("li");
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception("AniZone search failed with HTTP ${res.statusCode}");
+    }
 
-    final data = doc.querySelector("main")?.children[1];
+    final doc = parse(res.body);
+    final mainChildren = doc.querySelector("main")?.children ?? [];
+    final data = mainChildren.length > 1 ? mainChildren[1] : mainChildren.firstOrNull;
 
     final divData = data?.attributes['x-data'];
-
     final matchRegEx = RegExp(r"JSON\.parse\('(.+?)'\)", dotAll: true);
-
     final match = matchRegEx.firstMatch(divData ?? "");
 
     if (match == null) {
@@ -39,17 +37,23 @@ class AniZone extends AnimeProvider {
     final List<Map<String, String?>> searchRes = [];
 
     for (final item in parsedJson) {
-      final title = item['main_title'];
-      final img = item['cover'];
-      final href = item['url'];
-      if (img == null || href == null || title == null) {
-        throw Exception("Found null image/title/url.");
+      final title = item['main_title']?.toString();
+      final rawImg = item['cover']?.toString();
+      final rawHref = item['url']?.toString();
+      if (rawImg == null || rawHref == null || title == null) {
+        continue;
+      }
+
+      String cleanUrl(String s) {
+        var u = s.replaceAll(r'\/', '/').replaceAll(r'\', '');
+        if (u.startsWith('http://')) u = u.replaceFirst('http://', 'https://');
+        return u;
       }
 
       searchRes.add({
         'name': title,
-        'alias': href.replaceAll("\\", ""),
-        'imageUrl': img,
+        'alias': cleanUrl(rawHref),
+        'imageUrl': cleanUrl(rawImg),
       });
     }
 
@@ -158,10 +162,17 @@ class AniZone extends AnimeProvider {
 
     final streamData = jsonDecode(match.group(1)!.replaceAll(r"\u0022", '"'));
 
-    final src = streamData['src']?.replaceAll("\\", "");
-    final subs = List.castFrom(streamData['subtitles']).where((it) => it['language'] == 'en' && it['default'] == true);
-    final String? firstSubUrl = subs.firstOrNull?['file']?.replaceAll("\\", "");
-    // print(subs);
+    final src = streamData['src']?.toString().replaceAll(r'\/', '/').replaceAll(r'\', '');
+    if (src == null || src.isEmpty) {
+      throw Exception("Couldn't find stream URL");
+    }
+
+    final allSubs = List.castFrom(streamData['subtitles'] ?? []);
+    final enDefaultSubs = allSubs.where((it) => it['language'] == 'en' && it['default'] == true);
+    final enSubs = allSubs.where((it) => it['language'] == 'en');
+    final chosenSub = enDefaultSubs.firstOrNull ?? enSubs.firstOrNull ?? allSubs.firstOrNull;
+    final String? firstSubUrl = chosenSub?['file']?.toString().replaceAll(r'\/', '/').replaceAll(r'\', '');
+    final String? firstSubFormat = chosenSub?['format']?.toString();
 
     final srcName = doc.querySelector("button.flex.gap-2.relative")?.text.trim() ?? "Default";
 
@@ -171,7 +182,7 @@ class AniZone extends AnimeProvider {
           url: src,
           server: srcName,
           subtitle: firstSubUrl,
-          subtitleFormat: subs.first['format'],
+          subtitleFormat: firstSubFormat,
           backup: false)
     ], true);
   }

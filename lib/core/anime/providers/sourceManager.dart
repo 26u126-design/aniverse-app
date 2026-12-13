@@ -121,7 +121,6 @@ AnimeProvider getClass(String source) {
 List<DropdownMenuEntry> getSourceDropdownList() {
   List<DropdownMenuEntry> widget = [];
   final sources = SourceManager.instance.sources;
-  int count = 0;
   for (final source in sources) {
     widget.add(
       DropdownMenuEntry(
@@ -141,7 +140,6 @@ List<DropdownMenuEntry> getSourceDropdownList() {
         ),
       ),
     );
-    count = count++;
   }
   return widget;
 }

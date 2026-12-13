@@ -15,4 +15,4 @@ UserPreferencesModel? userPreferences;
 //saved theme
 late AnimeStreamTheme appTheme;
 
-late String animeOnsenToken;
+String animeOnsenToken = '';

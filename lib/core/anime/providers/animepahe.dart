@@ -17,13 +17,16 @@ class AnimePahe extends AnimeProvider {
 
   @override
   Future<List<Map<String, String?>>> search(String query) async {
-    query = query.replaceAll("-", "");
-    final String url = "https://animepahe.pw/api?m=search&q=$query";
+    final encoded = Uri.encodeQueryComponent(query.trim());
+    final String url = "https://animepahe.pw/api?m=search&q=$encoded";
     final res = await http.get(
       Uri.parse(url),
       headers: _headers,
       cacheDuration: const Duration(minutes: 5),
     );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception("AnimePahe search blocked or failed (HTTP ${res.statusCode})");
+    }
     final Map<String, dynamic> decoded = json.decode(res.body);
     final List<dynamic> results = decoded['data'];
     final List<Map<String, String?>> searchResults = [];
@@ -40,7 +43,7 @@ class AnimePahe extends AnimeProvider {
   @override
   Future<List<Map<String, dynamic>>> getAnimeEpisodeLink(String session, {bool dub = false}) async {
     List list = [];
-    final String url = "https://animepahe.pw/api?m=release&id=$session&sort=episode_asc`";
+    final String url = "https://animepahe.pw/api?m=release&id=${Uri.encodeQueryComponent(session)}&sort=episode_asc";
     final data = await http.get(
       Uri.parse(url),
       headers: _headers,
@@ -100,10 +103,12 @@ class AnimePahe extends AnimeProvider {
     streams.forEach((e) {
       final link = e.attributes['data-src'] ?? '';
       final text = e.text;
-      final server = text.split('·')[0].trim();
-      final quality = text.split('·')[1].trim();
+      final parts = text.split('·');
+      if (parts.length < 2) return;
+      final server = parts[0].trim();
+      final quality = parts[1].trim();
 
-      final hasDub = quality.split(' ').contains("eng");
+      final hasDub = quality.toLowerCase().split(' ').contains("eng");
       
       // filter dubs
       if(dub == hasDub)
@@ -121,6 +126,10 @@ class AnimePahe extends AnimeProvider {
     // });
 
     final totalStreams = links.length;
+    if (totalStreams == 0) {
+      update([], true);
+      return;
+    }
     int returns = 0;
 
     links.forEach((e) {

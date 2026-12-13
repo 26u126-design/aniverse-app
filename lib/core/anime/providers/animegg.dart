@@ -12,11 +12,15 @@ class Animegg implements AnimeProvider {
 
   @override
   Future<List<Map<String, String?>>> search(String query) async {
-    final url = "$baseUrl/search/auto/?q=$query";
+    final url = "$baseUrl/search/auto/?q=${Uri.encodeQueryComponent(query.trim())}";
     final res = await get(
       Uri.parse(url),
       cacheDuration: const Duration(minutes: 5),
     );
+
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception("AnimEgg search failed with HTTP ${res.statusCode}");
+    }
 
     final List<Map<String, dynamic>> items =
         List.castFrom(jsonDecode(res.body));
@@ -137,25 +141,29 @@ class Animegg implements AnimeProvider {
           }
           final raw = match.group(1)!;
 
+          // Only quote JS object keys (preceded by { or , or whitespace), not http:/https: inside URLs
           final cleaned = raw
-              .replaceAllMapped(RegExp(r'(\w+):'), (m) => '"${m[1]}":')
+              .replaceAllMapped(RegExp(r'([{,]\s*)([A-Za-z_]\w*)\s*:'), (m) => '${m[1]}"${m[2]}":')
               .replaceAll("'", '"');
 
           final List<Map<String, dynamic>> sourceList =
               List.castFrom(jsonDecode(cleaned));
 
-          sourceList.forEach((e) {
+          for (final e in sourceList) {
+            final file = e['file']?.toString() ?? '';
+            if (file.isEmpty) continue;
+            final fullUrl = file.startsWith('http') ? file : '$baseUrl$file';
             update([
               VideoStream(
-                  quality: e['label'],
-                  url: baseUrl + e['file'],
+                  quality: e['label']?.toString() ?? 'unknown',
+                  url: fullUrl,
                   server: "AnimEgg",
-                  backup: e['isBk'] ?? false,
+                  backup: e['isBk'] == true,
                   customHeaders: {
                     'referer': streamPageUrl,
                   })
             ], false);
-          });
+          }
         }
       }
     }

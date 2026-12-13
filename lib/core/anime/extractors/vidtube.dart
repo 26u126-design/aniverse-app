@@ -37,21 +37,38 @@ class VidtubeExtractor implements AnimeExtractor {
     final jsonResponse = jsonDecode(finalResponse.body);
 
     final sources = jsonResponse['sources'];
-    final subs = List.castFrom(jsonResponse['tracks'])
-        .where((t) => t['kind'] == "captions")
-        .toList();
+    final rawTracks = jsonResponse['tracks'];
+    final subs = rawTracks is List
+        ? List.castFrom(rawTracks).where((t) => t is Map && t['kind'] == "captions").toList()
+        : <dynamic>[];
 
-    // expected 1 file from the sources. I think bro intended to name it "source"
-    final playlist = sources['file'];
+    // Handle sources as either Map or List
+    String? playlist;
+    if (sources is Map) {
+      playlist = sources['file']?.toString();
+    } else if (sources is List && sources.isNotEmpty && sources.first is Map) {
+      playlist = sources.first['file']?.toString();
+    }
 
     if (playlist == null || playlist.isEmpty) {
       throw Exception("No video sources found.");
     }
 
-    String? sub = subs.firstWhere((s) => s['lang'].toString() == "english",
-        orElse: () => {})['file'];
+    String? sub;
+    for (final s in subs) {
+      final lang = (s['lang'] ?? s['label'] ?? '').toString().toLowerCase();
+      if (lang.contains('english')) {
+        sub = s['file']?.toString();
+        break;
+      }
+    }
     if (sub == null || sub.isEmpty) {
-      sub = subs.firstWhere((s) => s['default'], orElse: () => {})['file'];
+      for (final s in subs) {
+        if (s['default'] == true) {
+          sub = s['file']?.toString();
+          break;
+        }
+      }
     }
 
     final videStream = VideoStream(

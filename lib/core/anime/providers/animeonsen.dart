@@ -57,7 +57,10 @@ class AnimeOnsen extends AnimeProvider {
   @override
   Future<List<Map<String, dynamic>>> getAnimeEpisodeLink(String aliasId,
       {bool dub = false}) async {
-    final baseUrl = 'https://api.animeonsen.xyz/v4/content/${aliasId}/episodes';
+    if (animeOnsenToken.isEmpty) {
+      await checkAndUpdateToken();
+    }
+    final baseUrl = 'https://api.animeonsen.xyz/v4/content/${Uri.encodeComponent(aliasId)}/episodes';
     final apiHeader = {
       "Authorization": "Bearer $animeOnsenToken",
     };
@@ -110,8 +113,11 @@ class AnimeOnsen extends AnimeProvider {
 
   @override
   Future<List<Map<String, String?>>> search(String query) async {
-    query = query.replaceAll("-", "");
-    final baseUrl = "https://api.animeonsen.xyz/v4/search/$query";
+    if (animeOnsenToken.isEmpty) {
+      await checkAndUpdateToken();
+    }
+    final encoded = Uri.encodeComponent(query.trim());
+    final baseUrl = "https://api.animeonsen.xyz/v4/search/$encoded";
 
     final headers = {
       "Authorization": "Bearer $animeOnsenToken",

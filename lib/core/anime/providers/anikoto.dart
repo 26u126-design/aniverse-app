@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:animestream/core/anime/extractors/megaplayCrypto.dart';
 import 'package:animestream/core/anime/extractors/vidtube.dart';
-import 'package:animestream/core/anime/providers/models/animeProvider.dart';
 import 'package:animestream/core/anime/providers/models.dart';
 import 'package:animestream/core/app/logging.dart';
 import 'package:html/parser.dart';
@@ -14,7 +13,7 @@ class Anikoto implements AnimeProvider {
 
   //final _baseUrl = "https://anikototv.to";
   final _ajaxUrl = "https://anikototv.to/ajax";
-  final _mapperUrl = "https://mapper.nekostream.site/";
+  final _mapperUrl = "https://mapper.nekostream.site";
 
   final _headers = {
     "Referer": "https://anikototv.to/",
@@ -23,13 +22,17 @@ class Anikoto implements AnimeProvider {
 
   @override
   Future<List<Map<String, String?>>> search(String query) async {
-    final url = "$_ajaxUrl/anime/search?keyword=$query";
+    final url = "$_ajaxUrl/anime/search?keyword=${Uri.encodeQueryComponent(query.trim())}";
     final sr = <Map<String, String?>>[];
     final res = await get(
       Uri.parse(url),
       headers: _headers,
       cacheDuration: const Duration(minutes: 5),
     );
+
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception("Anikoto search failed with HTTP ${res.statusCode}");
+    }
 
     final json = jsonDecode(res.body);
     final htmlString = json['result']?['html'];
@@ -66,12 +69,20 @@ class Anikoto implements AnimeProvider {
   @override
   Future<List<Map<String, dynamic>>> getAnimeEpisodeLink(String aliasId, {bool dub = false}) async {
     final url = Uri.parse(aliasId);
+    final pageHeaders = {
+      ..._headers,
+      'Referer': '${url.scheme}://${url.host}/',
+    };
 
     final webRes = await get(
       url,
-      headers: _headers,
+      headers: pageHeaders,
       cacheDuration: const Duration(minutes: 5),
     );
+
+    if (webRes.statusCode < 200 || webRes.statusCode >= 300) {
+      throw Exception("Failed to fetch anime page (HTTP ${webRes.statusCode})");
+    }
 
     final html = parse(webRes.body);
     final id = html.querySelector("div#watch-main")?.attributes['data-id']?.trim();
@@ -87,6 +98,10 @@ class Anikoto implements AnimeProvider {
       headers: _headers,
       cacheDuration: const Duration(minutes: 5),
     );
+
+    if (episodeListRes.statusCode < 200 || episodeListRes.statusCode >= 300) {
+      throw Exception("Failed to fetch episode list (HTTP ${episodeListRes.statusCode})");
+    }
 
     final episodeListJson = jsonDecode(episodeListRes.body);
     final episodeListHtml = episodeListJson['result'];
@@ -159,6 +174,10 @@ class Anikoto implements AnimeProvider {
       cacheDuration: const Duration(hours: 1),
     );
 
+    if (serverListRes.statusCode < 200 || serverListRes.statusCode >= 300) {
+      throw Exception("Failed to fetch server list (HTTP ${serverListRes.statusCode})");
+    }
+
     final serverListJson = jsonDecode(serverListRes.body);
     final serverListHtml = serverListJson['result'];
 
@@ -195,12 +214,6 @@ class Anikoto implements AnimeProvider {
 
           servers.add({"srv_name": serverName, "link_id": linkId, "group_name": grpName});
         }
-
-        // it should be recieving the kiwires data in parallel, so we can update the streams as soon as we get them
-        final kiwiresData = await kiwires;
-        if (kiwiresData != null && kiwiresData.isNotEmpty) {
-          servers.add({"srv_name": "Kiwi", "link_id": kiwiresData['sub']?['url']?.toString(), "group_name": "Kiwi"});
-        }
       }
     }
 
@@ -208,25 +221,50 @@ class Anikoto implements AnimeProvider {
 
     for (final server in servers) {
       final linkId = server['link_id'];
-      if (linkId == null) {
+      if (linkId == null || linkId.isEmpty) {
         continue;
       }
 
-      final serverRes = await get(
-        Uri.parse("$serverGetUrl$linkId"),
-        headers: _headers,
-        cacheDuration: const Duration(hours: 1),
-      );
+      try {
+        final serverRes = await get(
+          Uri.parse("$serverGetUrl$linkId"),
+          headers: _headers,
+          cacheDuration: const Duration(hours: 1),
+        );
 
-      final serverJson = jsonDecode(serverRes.body);
+        if (serverRes.statusCode < 200 || serverRes.statusCode >= 300) continue;
 
-      final streamUrl = serverJson['result']?['url']?.trim();
+        final serverJson = jsonDecode(serverRes.body);
+        final streamUrl = serverJson['result']?['url']?.toString().trim();
 
-      if (streamUrl == null) {
-        continue;
+        if (streamUrl == null || streamUrl.isEmpty) {
+          continue;
+        }
+
+        final extracted = await _extractStreams(streamUrl, server: server['srv_name'], isDub: dub);
+        if (extracted.isNotEmpty) {
+          update(extracted, false);
+        }
+      } catch (err) {
+        Logs.app.log("[Anikoto] Server ${server['srv_name']} failed: $err");
       }
+    }
 
-      update(await _extractStreams(streamUrl, server: server['srv_name']), false);
+    // Optional Kiwi mapper stream (never blocks or breaks primary servers)
+    if (kiwires != null) {
+      try {
+        final kiwiresData = await kiwires;
+        final kiwiKey = dub ? 'dub' : 'sub';
+        final kiwiUrl = kiwiresData[kiwiKey]?['url']?.toString().trim();
+        if (kiwiUrl != null && kiwiUrl.isNotEmpty) {
+          final extracted = await _extractStreams(kiwiUrl, server: "Kiwi", isDub: dub);
+          if (extracted.isNotEmpty) {
+            update(extracted, false);
+          }
+        }
+      } catch (err) {
+        Logs.app.log("[Anikoto] Kiwi mapper failed: $err");
+      }
     }
 
     update([], true);
