@@ -69,6 +69,46 @@ class _AniverseShellState extends State<AniverseShell> {
       }
     });
     provider.init();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowDisclaimer());
+  }
+
+  Future<void> _maybeShowDisclaimer() async {
+    const key = 'av_disclaimer_accepted_v1';
+    if (widget.prefs.getBool(key) == true || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.amber),
+            SizedBox(width: 8),
+            Text('Disclaimer'),
+          ],
+        ),
+        content: const SingleChildScrollView(
+          child: Text(
+            'AniVerse does not host, upload, store, or distribute any video, audio, or manga files on its own servers.\n\n'
+            'All metadata comes from third-party APIs (AniList, MyAnimeList, Simkl), and any streams, external links, or plugins '
+            'are provided by independent third-party sources not affiliated with or controlled by AniVerse.\n\n'
+            'You are solely responsible for ensuring that your use of this app and any content you access complies with all '
+            'applicable copyright laws in your country. The developers assume no liability for any unauthorized or copyrighted content.',
+            style: TextStyle(color: AppColors.textMuted, height: 1.4),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              widget.prefs.setBool(key, true);
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('I Understand'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openAnime(AnimeItem anime, {bool openToWatch = false}) {

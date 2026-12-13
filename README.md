@@ -1,6 +1,15 @@
-# animestream
+# AniVerse
 
-A Flutter project made to stream and download Anime with Anilist tracking.
+> ### ⚠️ Disclaimer
+> **AniVerse** is an open-source media player and catalog interface. **AniVerse does not host, upload, store, or distribute any video, audio, or manga files on its own servers.**
+>
+> All metadata is retrieved from third-party public APIs (such as AniList, MyAnimeList, and Simkl). Any media streams, external links, or plugins accessed through the app are provided solely by independent third-party sources that are not affiliated with, controlled by, or endorsed by AniVerse or its developers.
+>
+> Users are solely responsible for ensuring that their use of this app and any third-party sources or content they access complies with all applicable copyright laws and regulations in their country. The developers of AniVerse assume no responsibility or liability for any unauthorized or copyrighted content accessed by users.
+>
+> If you are a copyright holder and believe content is being infringed, please contact the respective third-party hosting website directly.
+
+*(Built on top of [animestream](https://github.com/frostnova721/animestream) with a custom AniVerse UI.)*
 
 <p align="center">
 <a href="https://www.codefactor.io/repository/github/frostnova721/animestream/overview/master"><img src="https://www.codefactor.io/repository/github/frostnova721/animestream/badge/master?style=for-the-badge" alt="CodeFactor" /></a>
