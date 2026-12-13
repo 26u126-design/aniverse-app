@@ -74,7 +74,7 @@ class HTTP {
     if (shouldCache && _cache != null && !_cache.cacheConfig.bypassCache && (method == 'GET' || method == 'POST')) {
       final cached = await _cache.get(key);
       if (cached != null) {
-        final bodyStr = utf8.decode(cached.bodyBytes);
+        final bodyStr = utf8.decode(cached.bodyBytes, allowMalformed: true);
         return HttpResponse(
           200,
           bodyStr,

@@ -59,10 +59,12 @@ class StreamWish extends AnimeExtractor {
               if (parts.length == 2 && parts[0].trim() == 'links') {
                 final key = parts[1].trim();
                 final resolved = extracted[key];
-                if (resolved != null)
+                if (resolved != null && resolved.isNotEmpty) {
                   streamLink = resolved;
-                else
+                  break;
+                } else {
                   streamLink = "";
+                }
               }
             }
           }
@@ -78,11 +80,7 @@ class StreamWish extends AnimeExtractor {
         quality: "multi-quality",
         backup: false,
         subtitle: subtitles,
-        subtitleFormat: subtitles != null
-            ? subtitles!.endsWith(".vtt")
-                ? "vtt"
-                : "ass"
-            : null,
+        subtitleFormat: _detectSubtitleFormat(subtitles),
         customHeaders: headersOverrides ??
             {
               "Referer": streamUrl,
@@ -90,6 +88,15 @@ class StreamWish extends AnimeExtractor {
             },
       )
     ];
+  }
+
+  String? _detectSubtitleFormat(String? url) {
+    if (url == null || url.isEmpty) return null;
+    final path = Uri.tryParse(url)?.path.toLowerCase() ?? url.toLowerCase();
+    if (path.endsWith('.vtt')) return 'vtt';
+    if (path.endsWith('.srt')) return 'srt';
+    if (path.endsWith('.ass') || path.endsWith('.ssa')) return 'ass';
+    return 'vtt';
   }
 
   String? _extractEnglishSubtitleLink(String input) {

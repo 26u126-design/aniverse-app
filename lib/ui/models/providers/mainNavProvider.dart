@@ -200,7 +200,7 @@ class MainNavProvider extends ChangeNotifier {
   /// Fetch the trending list from Anilist API
   Future<void> getTrendingList() async {
     final list = await Anilist().getTrending();
-    _trendingList = list.sublist(0, 20);
+    _trendingList = list.take(20).toList();
   }
 
   /// Fetch the recommended list from Anilist API
@@ -308,7 +308,11 @@ class MainNavProvider extends ChangeNotifier {
     recentlyWatched.state = LoadingState.loaded;
 
     final List<CurrentlyAiringResult> currentlyAiringResponse = futures[1] as List<CurrentlyAiringResult>;
-    if (currentlyAiringResponse.isEmpty) return;
+    if (currentlyAiringResponse.isEmpty) {
+      if (!currentlyAiring.state.isError) currentlyAiring.state = LoadingState.loaded;
+      notifyListeners();
+      return;
+    }
 
     currentlyAiring.items = [];
     _thisSeasonData = currentlyAiringResponse;
@@ -335,7 +339,7 @@ class MainNavProvider extends ChangeNotifier {
       );
     });
 
-    if (userName != null) {
+    if (userName != null && futures.length > 2) {
       List<UserAnimeList> pl = futures[2] as List<UserAnimeList>;
       if (pl.isEmpty) {
         notifyListeners();

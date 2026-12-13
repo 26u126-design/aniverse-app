@@ -239,7 +239,7 @@ class InfoProvider extends ChangeNotifier {
       //   }
       // }
 
-      final supposedPageIndex = watched ~/ 25; //index increases when the episodes are >24
+      final supposedPageIndex = (watched ~/ 25).clamp(0, 999999); //index increases when the episodes are >24
 
       _currentPageIndex = visibleEpList.isEmpty
           ? 0
@@ -268,6 +268,7 @@ class InfoProvider extends ChangeNotifier {
 
       // Fetch anime details directly without waiting on auxiliary trackers
       final info = await DatabaseHandler().getAnimeInfo(id);
+      if (_disposed) return;
       final s = _altDatabases.toSet();
       s.addAll(info.alternateDatabases);
       _altDatabases = s.toList();
@@ -299,6 +300,7 @@ class InfoProvider extends ChangeNotifier {
       if (_altDatabases.any((db) => db.database == Databases.simkl)) return;
 
       final simklId = await Simkl().getIdFromRedirect(anilistId: anilistId, malId: malId);
+      if (_disposed) return;
       if (simklId != null) {
         final s = _altDatabases.toSet();
         s.add(AlternateDatabaseId(database: Databases.simkl, id: simklId));

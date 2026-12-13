@@ -26,11 +26,12 @@ class AnilistApiException implements Exception {
 
 class Anilist extends Database implements Tracker {
   Future<List<AnilistSearchResult>> search(String query) async {
+    final safeQuery = query.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
     final gquery =
         '''
             query {
                 Page(perPage: 15) {
-                    media(search: "$query", type: ANIME, isAdult: false) {
+                    media(search: "$safeQuery", type: ANIME, isAdult: false) {
                         id
                         idMal
                         title {
@@ -299,7 +300,7 @@ class Anilist extends Database implements Tracker {
         id: recentlyUpdatedAnime['media']['id'],
         releaseStatus: recentlyUpdatedAnime['media']['status'],
         type: recentlyUpdatedAnime['media']['type'],
-        banner: recentlyUpdatedAnime['media']['banner'],
+        banner: recentlyUpdatedAnime['media']['bannerImage'],
         cover: recentlyUpdatedAnime['media']['coverImage']['large'] ?? '',
         genres: recentlyUpdatedAnime['media']['genres'],
         rating: recentlyUpdatedAnime['media']['averageScore'],

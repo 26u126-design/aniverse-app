@@ -53,6 +53,7 @@ class JsUnpack {
     final String payload =
         lst[0].replaceAll("\\\\", "\\").replaceAll("\\'", "'");
     final List<String> symtab = lst[1];
+    final int base = lst[2] as int;
     String source = payload;
     final reg = RegExp(
       r"\b\w+\b",
@@ -61,8 +62,8 @@ class JsUnpack {
     for (RegExpMatch element in reg) {
       final word = payload.substring(element.start, element.end);
       String lookUp = "";
-      final v = toBase10(word);
-      if (v < symtab.length) {
+      final v = toBase10(word, base: base);
+      if (v >= 0 && v < symtab.length) {
         try {
           lookUp = symtab[v];
         } catch (_) {}
@@ -102,10 +103,14 @@ class JsUnpack {
     ];
   }
 
-  int toBase10(String string) {
-    return string.split('').fold(0, (int out, char) {
-      int charIndex = alphabet.indexOf(char);
-      return out * alphabet.length + charIndex;
-    });
+  int toBase10(String string, {int base = 62}) {
+    final radix = (base >= 2 && base <= alphabet.length) ? base : alphabet.length;
+    int out = 0;
+    for (final char in string.split('')) {
+      final charIndex = alphabet.indexOf(char);
+      if (charIndex < 0 || charIndex >= radix) return -1;
+      out = out * radix + charIndex;
+    }
+    return out;
   }
 }
