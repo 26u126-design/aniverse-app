@@ -20,6 +20,8 @@ import 'package:animestream/core/anime/providers/sourceManager.dart';
 
 enum InfoView { info, watch }
 
+enum EpisodeFilterMode { all, unwatched, watched, dub, filler }
+
 class InfoProvider extends ChangeNotifier {
   final InfoView initialSection;
   int id;
@@ -63,6 +65,9 @@ class InfoProvider extends ChangeNotifier {
   bool _dataLoaded = false;
   bool _infoLoadError = false;
   bool _preferDubs = false;
+  String _episodeSearchQuery = '';
+  EpisodeFilterMode _episodeFilter = EpisodeFilterMode.all;
+  bool _episodesDescending = false;
 
   // Getters
   bool get infoLoadError => _infoLoadError;
@@ -71,6 +76,47 @@ class InfoProvider extends ChangeNotifier {
   bool get loggedIn => _loggedIn;
   bool get dataLoaded => _dataLoaded;
   bool get preferDubs => _preferDubs;
+  String get episodeSearchQuery => _episodeSearchQuery;
+  EpisodeFilterMode get episodeFilter => _episodeFilter;
+  bool get episodesDescending => _episodesDescending;
+
+  /// Formatted airing countdown (e.g. "Ep 12 airs in 2d 5h") if available
+  String? get nextEpisodeCountdown {
+    if (!_dataLoaded) return null;
+    final next = _data.nextAiringEpisode;
+    if (next == null) return null;
+    try {
+      final dyn = next as dynamic;
+      final ep = dyn.episode?.toString() ?? '';
+      final sec = int.tryParse(dyn.timeLeft?.toString() ?? '');
+      if (ep.isEmpty || sec == null || sec <= 0) return null;
+      final d = sec ~/ 86400;
+      final h = (sec % 86400) ~/ 3600;
+      final m = (sec % 3600) ~/ 60;
+      final eta = d > 0 ? '${d}d ${h}h' : (h > 0 ? '${h}h ${m}m' : '${m}m');
+      return 'Ep $ep airs in $eta';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  set episodeSearchQuery(String val) {
+    _episodeSearchQuery = val;
+    paginate(_epLinks);
+    notifyListeners();
+  }
+
+  set episodeFilter(EpisodeFilterMode mode) {
+    _episodeFilter = mode;
+    paginate(_epLinks);
+    notifyListeners();
+  }
+
+  void toggleEpisodeSort() {
+    _episodesDescending = !_episodesDescending;
+    paginate(_epLinks);
+    notifyListeners();
+  }
 
   Map? get lastWatchedDurationMap => _lastWatchedDurationMap;
 
@@ -372,13 +418,31 @@ class InfoProvider extends ChangeNotifier {
     final filteredList = <Map<String, dynamic>>[];
     int? watchedProgressIndex; // js a variable to track the last watched episode in filtered list
 
-    // filter the list if dubs are available and user needs dubs (works for subs too)
+    // filter the list based on preferDubs, episodeFilter, and episodeSearchQuery
+    final q = _episodeSearchQuery.trim().toLowerCase();
     for (int i = 0; i < _epLinks.length; i++) {
-      final hasDub = enriched[i].hasDub ?? false;
-      if (!_preferDubs || hasDub) {
-        if (watched == i) watchedProgressIndex = filteredList.length;
-        filteredList.add({'realIndex': i, 'epLink': enriched[i]});
+      final ep = enriched[i];
+      final hasDub = ep.hasDub ?? false;
+      final isFiller = ep.isFiller ?? false;
+      final isWatched = ep.episodeNumber <= watched;
+
+      if (_preferDubs && !hasDub) continue;
+      if (_episodeFilter == EpisodeFilterMode.unwatched && isWatched) continue;
+      if (_episodeFilter == EpisodeFilterMode.watched && !isWatched) continue;
+      if (_episodeFilter == EpisodeFilterMode.dub && !hasDub) continue;
+      if (_episodeFilter == EpisodeFilterMode.filler && !isFiller) continue;
+      if (q.isNotEmpty) {
+        final numStr = ep.episodeNumber.toString();
+        final titleStr = (ep.episodeTitle ?? '').toLowerCase();
+        if (!numStr.contains(q) && !titleStr.contains(q)) continue;
       }
+
+      if (watched == i) watchedProgressIndex = filteredList.length;
+      filteredList.add({'realIndex': i, 'epLink': ep});
+    }
+
+    if (_episodesDescending) {
+      filteredList.setAll(0, filteredList.reversed.toList());
     }
 
     // Paginate to sections of 24 stuff

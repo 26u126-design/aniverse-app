@@ -16,6 +16,7 @@ import 'package:animestream/ui/models/providers/infoProvider.dart';
 import 'package:animestream/ui/models/snackBar.dart';
 import 'package:animestream/core/anime/providers/sourceManager.dart';
 import 'package:animestream/ui/models/widgets/cards.dart';
+import 'package:animestream/ui/models/widgets/infoPageWidgets/episodeToolbar.dart';
 import 'package:animestream/ui/models/widgets/infoPageWidgets/seasonsBar.dart';
 import 'package:animestream/ui/models/widgets/loader.dart';
 import 'package:animestream/ui/pages/info.dart';
@@ -295,6 +296,7 @@ class _InfoMobileState extends State<InfoMobile> {
           child: Column(
             children: [
               SeasonsBar(provider: provider),
+              if (provider.foundName != null) EpisodeToolbar(provider: provider),
               Container(
                 height: 45,
                 margin: EdgeInsets.only(bottom: 10),

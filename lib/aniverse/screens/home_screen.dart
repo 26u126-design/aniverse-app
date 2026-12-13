@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animestream/core/app/runtimeDatas.dart';
@@ -6,6 +7,7 @@ import '../models/models.dart';
 import '../services/anilist_service.dart';
 import '../services/animestream_bridge.dart';
 import '../services/i18n.dart';
+import '../theme/aniverse_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   final String langCode;
@@ -502,8 +504,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const Spacer(),
                 IconButton.filledTonal(
+                  tooltip: 'Surprise Me (Random Anime)',
+                  style: IconButton.styleFrom(backgroundColor: AniVerseTheme.surface),
+                  icon: const Icon(Icons.casino_rounded, size: 20, color: AniVerseTheme.pink),
+                  onPressed: () {
+                    final pool = [..._trending, ..._popular];
+                    if (pool.isEmpty) return;
+                    final pick = pool[Random().nextInt(pool.length)];
+                    widget.onOpenAnime(pick);
+                  },
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
                   tooltip: 'Search Anime',
-                  style: IconButton.styleFrom(backgroundColor: AppColors.surface),
+                  style: IconButton.styleFrom(backgroundColor: AniVerseTheme.surface),
                   icon: const Icon(Icons.search_rounded, size: 20),
                   onPressed: () => AnimestreamBridge.openNativeSearch(context),
                 ),

@@ -1,98 +1,144 @@
-import 'package:animestream/core/app/runtimeDatas.dart';
+import 'package:animestream/aniverse/theme/aniverse_theme.dart';
+import 'package:animestream/core/database/anilist/franchiseResolver.dart';
 import 'package:animestream/ui/models/providers/infoProvider.dart';
 import 'package:animestream/ui/pages/info.dart';
 import 'package:flutter/material.dart';
 
-/// Displays all related seasons (Prequel / Sequel / Side Story) right above the
-/// episode list so Season 1, Season 2, etc. are immediately visible and 1-tap switchable.
-class SeasonsBar extends StatelessWidget {
+/// Displays the FULL chronological franchise watch order (Season 1, Season 2,
+/// Season 3, Movies, OVAs) with episode counts and year right above Episodes,
+/// cached per franchise so switching seasons is instant.
+class SeasonsBar extends StatefulWidget {
   final InfoProvider provider;
   const SeasonsBar({super.key, required this.provider});
 
   @override
+  State<SeasonsBar> createState() => _SeasonsBarState();
+}
+
+class _SeasonsBarState extends State<SeasonsBar> {
+  List<FranchiseEntry> _seasons = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant SeasonsBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.provider.id != widget.provider.id) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final res = await FranchiseResolver.resolveFranchise(widget.provider.id);
+    if (!mounted) return;
+    setState(() {
+      _seasons = res;
+      _loading = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final relatedSeasons = provider.data.related.where((r) {
-      final rel = (r.relationType ?? '').toUpperCase();
-      final isAnime = r.type.toUpperCase() == 'ANIME';
-      return isAnime && (rel == 'PREQUEL' || rel == 'SEQUEL' || rel == 'SIDE_STORY' || rel == 'PARENT');
-    }).toList();
+    if (_loading) {
+      return const SizedBox.shrink();
+    }
+    if (_seasons.length <= 1) {
+      return const SizedBox.shrink();
+    }
 
-    if (relatedSeasons.isEmpty) return const SizedBox.shrink();
-
-    final currentTitle = provider.data.title['english'] ?? provider.data.title['romaji'] ?? 'Current';
+    int tvCounter = 0;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: SizedBox(
-        height: 40,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: [
-            // Current Season Pill
-            Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: appTheme.accentColor,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.play_arrow_rounded, size: 16, color: Colors.white),
-                  const SizedBox(width: 4),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 160),
-                    child: Text(
-                      currentTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+            child: Row(
+              children: [
+                const Icon(Icons.layers_rounded, size: 16, color: AniVerseTheme.cyan),
+                const SizedBox(width: 6),
+                Text(
+                  'All Seasons & Movies (${_seasons.length})',
+                  style: const TextStyle(
+                    fontFamily: AniVerseTheme.displayFont,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AniVerseTheme.textMain,
                   ),
-                ],
-              ),
-            ),
-            // Prequel / Sequel / Related Season Pills
-            ...relatedSeasons.map((rel) {
-              final title = rel.title['english'] ?? rel.title['romaji'] ?? 'Season';
-              final badge = switch ((rel.relationType ?? '').toUpperCase()) {
-                'PREQUEL' => 'Prev',
-                'SEQUEL' => 'Next',
-                'SIDE_STORY' => 'Side',
-                _ => 'Related',
-              };
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ActionChip(
-                  backgroundColor: appTheme.backgroundSubColor,
-                  side: BorderSide(color: Colors.white.withAlpha(30)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                  label: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 190),
-                    child: Text(
-                      '$badge · $title',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: appTheme.textMainColor, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(
-                        builder: (_) => Info(
-                          id: rel.id,
-                          initialSection: InfoView.watch,
-                        ),
-                      ),
-                    );
-                  },
                 ),
-              );
-            }),
-          ],
-        ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 46,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: _seasons.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final entry = _seasons[i];
+                final isCurrent = entry.id == widget.provider.id;
+                if (entry.format.toUpperCase() == 'TV') tvCounter++;
+                final label = entry.shortLabel(tvCounter);
+                final epPart = entry.episodes != null ? ' · ${entry.episodes} ep' : '';
+                final yearPart = entry.year != null ? ' (${entry.year})' : '';
+
+                return InkWell(
+                  onTap: isCurrent
+                      ? null
+                      : () {
+                          Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(
+                              builder: (_) => Info(
+                                id: entry.id,
+                                initialSection: InfoView.watch,
+                              ),
+                            ),
+                          );
+                        },
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      gradient: isCurrent ? AniVerseTheme.brandGradient : null,
+                      color: isCurrent ? null : AniVerseTheme.surface,
+                      border: Border.all(
+                        color: isCurrent ? Colors.transparent : AniVerseTheme.border,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isCurrent) ...[
+                          const Icon(Icons.play_arrow_rounded, size: 15, color: Colors.white),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          '$label$epPart$yearPart',
+                          style: TextStyle(
+                            fontFamily: AniVerseTheme.bodyFont,
+                            fontSize: 12,
+                            fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
+                            color: isCurrent ? Colors.white : AniVerseTheme.textMain,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

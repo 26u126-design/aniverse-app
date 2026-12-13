@@ -29,6 +29,7 @@ import 'package:animestream/ui/models/widgets/appWrapper.dart';
 import 'package:animestream/ui/pages/info.dart';
 import 'package:animestream/aniverse/aniverse_shell.dart';
 import 'package:animestream/aniverse/models/models.dart';
+import 'package:animestream/aniverse/theme/aniverse_theme.dart';
 import 'package:animestream/ui/theme/lime.dart';
 import 'package:animestream/ui/theme/themes.dart';
 import 'package:animestream/ui/theme/types.dart';
@@ -294,17 +295,12 @@ class _AnimeStreamState extends State<AnimeStream> {
             navigatorKey: AnimeStream.navigatorKey,
             scaffoldMessengerKey: AnimeStream.snackbarKey,
             navigatorObservers: [AnimeStream.routeObserver],
-            theme: ThemeData(
-              useMaterial3: true,
-              brightness: themeProvider.isDark ? Brightness.dark : Brightness.light,
-              textTheme: Theme.of(context).textTheme.apply(bodyColor: appTheme.textMainColor, fontFamily: "NotoSans"),
-              scaffoldBackgroundColor: AppColors.bg,
-              bottomSheetTheme: BottomSheetThemeData(backgroundColor: appTheme.modalSheetBackgroundColor),
-              colorScheme: ColorScheme.fromSeed(
-                brightness: themeProvider.isDark ? Brightness.dark : Brightness.light,
-                seedColor: AppColors.primary,
-              ),
-              iconTheme: IconThemeData(color: appTheme.textMainColor),
+            theme: AniVerseTheme.buildThemeData(
+              isDark: themeProvider.isDark,
+              seedColor: AppColors.primary,
+              scaffoldBg: themeProvider.isDark
+                  ? ((currentUserSettings?.amoledBackground ?? false) ? Colors.black : AniVerseTheme.bg)
+                  : appTheme.backgroundColor,
             ),
             home: ChangeNotifierProvider(
               create: (context) => MainNavProvider(),
