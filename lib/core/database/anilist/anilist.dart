@@ -151,6 +151,19 @@ class Anilist extends Database implements Tracker {
         tags.add(item['name'].toString());
       });
 
+      final List<Map<String, String?>> streamingEps = [];
+      final rawStreamingEps = info['streamingEpisodes'];
+      if (rawStreamingEps is List) {
+        for (final ep in rawStreamingEps) {
+          if (ep is Map) {
+            streamingEps.add({
+              'title': ep['title']?.toString(),
+              'thumbnail': ep['thumbnail']?.toString(),
+            });
+          }
+        }
+      }
+
       final convertedGuy = AnilistInfo(
         title: {
           'english': info['title']['english'],
@@ -181,8 +194,9 @@ class Anilist extends Database implements Tracker {
         type: info['type'],
         studios: studios,
         synonyms: info['synonyms'],
-        synopsis: info['description'].replaceAll(RegExp(r'<[^>]*>'), "").replaceAll(RegExp(r'\n+'), '\n'),
+        synopsis: (info['description'] ?? '').toString().replaceAll(RegExp(r'<[^>]*>'), "").replaceAll(RegExp(r'\n+'), '\n'),
         tags: tags,
+        streamingEpisodes: streamingEps,
         mediaListStatus: info['mediaListEntry']?['status'],
         listId: info['mediaListEntry']?['id'],
         alternateDatabases: [

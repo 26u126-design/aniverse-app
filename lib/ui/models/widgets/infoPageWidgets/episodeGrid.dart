@@ -121,11 +121,17 @@ class InfoPageEpisodeGrid extends StatelessWidget {
   }
 
   Widget _episodeGridTileDesktop(ValueNotifier<bool> hovered, int index, BuildContext context) {
-    final episodeNumber = provider.visibleEpList[provider.currentPageIndex][index]['realIndex'] + 1;
+    final episode = provider.visibleEpList[provider.currentPageIndex][index]['epLink'] as EpisodeDetails;
+    final episodeNumber = episode.episodeNumber;
+    final thumbnail = (episode.thumbnail != null && episode.thumbnail!.isNotEmpty)
+        ? episode.thumbnail!
+        : provider.data.cover;
+    final epTitle = episode.episodeTitle?.trim();
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
             alignment: Alignment.center,
@@ -137,10 +143,11 @@ class InfoPageEpisodeGrid extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Image.network(
-                    provider.data.cover,
+                    thumbnail,
                     fit: BoxFit.cover,
                     color: hovered.value ? Colors.black.withAlpha(100) : null,
                     colorBlendMode: BlendMode.darken,
+                    errorBuilder: (_, __, ___) => Image.network(provider.data.cover, fit: BoxFit.cover),
                   ),
                 ),
               ),
@@ -156,9 +163,23 @@ class InfoPageEpisodeGrid extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  "EP $episodeNumber",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: appTheme.textMainColor),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "EP $episodeNumber",
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: appTheme.textMainColor),
+                      ),
+                      if (epTitle != null && epTitle.isNotEmpty)
+                        Text(
+                          epTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11, color: appTheme.textSubColor),
+                        ),
+                    ],
+                  ),
                 ),
                 if (provider.selectedSource.supportDownloads)
                   IconButton(

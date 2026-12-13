@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import 'package:animestream/core/anime/providers/models.dart';
 import 'package:animestream/core/anime/providers/titleMatcher.dart';
 import 'package:animestream/core/app/runtimeDatas.dart';
-import 'package:animestream/core/commons/enums.dart';
 import 'package:animestream/core/database/database.dart';
 import 'package:animestream/core/database/anilist/anilist.dart';
 import 'package:animestream/core/database/handler/handler.dart';
@@ -32,11 +31,11 @@ import '../models/models.dart';
 class AnimestreamBridge {
   AnimestreamBridge._();
 
-  /// Opens Animestream's real Info/Watch/Download page for an anime.
+  /// Opens Animestream's real Info/Watch/Download page for an anime (defaults to Watch/Episodes immediately).
   static Future<void> openAnimeInfo(
     BuildContext context,
     int animeId, {
-    bool openToWatch = false,
+    bool openToWatch = true,
   }) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -57,7 +56,7 @@ class AnimestreamBridge {
     BuildContext context,
     AnimeItem anime, {
     required ValueChanged<AnimeItem> onOpenDirectStream,
-    bool openToWatch = false,
+    bool openToWatch = true,
   }) async {
     if (anime.isOpenLicense || anime.isArchive) {
       onOpenDirectStream(anime);

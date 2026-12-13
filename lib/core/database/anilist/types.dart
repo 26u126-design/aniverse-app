@@ -150,6 +150,8 @@ class AnilistInfo extends DatabaseInfo {
   final List<String> tags;
   final String? mediaListStatus;
   final List<AlternateDatabaseId> alternateDatabases;
+  @override
+  final List<Map<String, String?>> streamingEpisodes;
   final int? listId;
 
   AnilistInfo({
@@ -173,6 +175,7 @@ class AnilistInfo extends DatabaseInfo {
     required this.title,
     required this.type,
     required this.alternateDatabases,
+    this.streamingEpisodes = const [],
     required this.listId,
     required this.progress,
     required this.userScore,

@@ -325,9 +325,48 @@ class InfoProvider extends ChangeNotifier {
     }
   }
 
+  /// Builds a lookup of episode number -> {title, thumbnail} from AniList streamingEpisodes
+  Map<int, ({String? title, String? thumbnail})> _buildEpisodeMetaLookup() {
+    final map = <int, ({String? title, String? thumbnail})>{};
+    if (!_dataLoaded) return map;
+    final list = _data.streamingEpisodes;
+    for (int i = 0; i < list.length; i++) {
+      final rawTitle = list[i]['title']?.trim() ?? '';
+      final rawThumb = list[i]['thumbnail']?.trim();
+      final epMatch = RegExp(r'(?:episode|ep\.?)\s*(\d+)\s*[-:–—]?\s*(.*)', caseSensitive: false).firstMatch(rawTitle);
+      final epNum = epMatch != null ? int.tryParse(epMatch.group(1) ?? '') : (i + 1);
+      final cleanTitle = epMatch != null ? (epMatch.group(2)?.trim() ?? '') : rawTitle;
+      if (epNum != null && epNum > 0) {
+        map[epNum] = (
+          title: cleanTitle.isNotEmpty ? cleanTitle : (rawTitle.isNotEmpty ? rawTitle : null),
+          thumbnail: (rawThumb != null && rawThumb.isNotEmpty) ? rawThumb : null,
+        );
+      }
+    }
+    return map;
+  }
+
   // cleaned, refactored and pretty good ig
   void paginate(List<EpisodeDetails> links) {
-    _epLinks = links;
+    final metaLookup = _buildEpisodeMetaLookup();
+    final enriched = links.map((ep) {
+      final meta = metaLookup[ep.episodeNumber];
+      final hasTitle = ep.episodeTitle != null && ep.episodeTitle!.trim().isNotEmpty;
+      final hasThumb = ep.thumbnail != null && ep.thumbnail!.trim().isNotEmpty;
+      if ((hasTitle && hasThumb) || meta == null) return ep;
+      return EpisodeDetails(
+        episodeLink: ep.episodeLink,
+        episodeNumber: ep.episodeNumber,
+        episodeTitle: hasTitle ? ep.episodeTitle : meta.title,
+        thumbnail: hasThumb ? ep.thumbnail : meta.thumbnail,
+        hasDub: ep.hasDub,
+        isFiller: ep.isFiller,
+        metadata: ep.metadata,
+        description: ep.description,
+      );
+    }).toList();
+
+    _epLinks = enriched;
     _visibleEpList.clear();
 
     final filteredList = <Map<String, dynamic>>[];
@@ -335,10 +374,10 @@ class InfoProvider extends ChangeNotifier {
 
     // filter the list if dubs are available and user needs dubs (works for subs too)
     for (int i = 0; i < _epLinks.length; i++) {
-      final hasDub = links[i].hasDub ?? false;
+      final hasDub = enriched[i].hasDub ?? false;
       if (!_preferDubs || hasDub) {
         if (watched == i) watchedProgressIndex = filteredList.length;
-        filteredList.add({'realIndex': i, 'epLink': links[i]});
+        filteredList.add({'realIndex': i, 'epLink': enriched[i]});
       }
     }
 

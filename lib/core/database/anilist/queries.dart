@@ -125,6 +125,10 @@ class AnilistQueries {
             source
             type
             episodes
+            streamingEpisodes {
+              title
+              thumbnail
+            }
             status
             nextAiringEpisode {
               episode

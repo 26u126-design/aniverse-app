@@ -3,6 +3,7 @@ import 'package:animestream/ui/models/providers/infoProvider.dart';
 import 'package:animestream/ui/models/widgets/infoPageWidgets/commonInfo.dart';
 import 'package:animestream/ui/models/widgets/infoPageWidgets/continueBoxes.dart';
 import 'package:animestream/ui/models/widgets/infoPageWidgets/episodeGrid.dart';
+import 'package:animestream/ui/models/widgets/infoPageWidgets/seasonsBar.dart';
 import 'package:animestream/ui/models/widgets/infoPageWidgets/sourceBoxes.dart';
 import 'package:flutter/material.dart';
 
@@ -87,10 +88,12 @@ class WatchSection extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const SizedBox(height: 14),
+                SeasonsBar(provider: provider),
                 Row(
                   children: [
                     Padding(
-                      padding: EdgeInsets.only(top: 16, left: 16),
+                      padding: EdgeInsets.only(top: 4, left: 16),
                       child: Text("Episodes", style: TextStyle(fontFamily: "Rubik", fontSize: 22)),
                     ),
                   ],

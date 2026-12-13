@@ -134,7 +134,15 @@ class _MobileControlsState extends State<MobileControls> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 _TimeLabel(),
-                                if (megaSkipDuration != null) locked ? Container() : megaSkipButton(),
+                                if (!locked)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _skipEndingButton(),
+                                      const SizedBox(width: 8),
+                                      if (megaSkipDuration != null) megaSkipButton(),
+                                    ],
+                                  ),
                               ],
                             ),
                             Container(
@@ -177,8 +185,52 @@ class _MobileControlsState extends State<MobileControls> {
     );
   }
 
+  ElevatedButton _skipEndingButton() {
+    final posInSec = ((provider.controller.position ?? 0) / 1000).toInt();
+    final isAtEd =
+        dataProvider.state.edSkip != null &&
+        posInSec >= dataProvider.state.edSkip!.start &&
+        posInSec <= dataProvider.state.edSkip!.end;
+    final hasNext = dataProvider.state.currentEpIndex + 1 < dataProvider.epLinks.length;
+
+    return ElevatedButton(
+      onPressed: () {
+        if (isAtEd && !hasNext) {
+          provider.fastForward(dataProvider.state.edSkip!.end - posInSec);
+        } else if (hasNext) {
+          provider.playPreloadedEpisode(dataProvider);
+        } else {
+          provider.fastForward(megaSkipDuration ?? 85);
+        }
+      },
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Color.fromARGB(110, 0, 0, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(15),
+          side: BorderSide(color: isAtEd ? appTheme.accentColor : Colors.white24),
+        ),
+      ),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              isAtEd ? (hasNext ? "Skip ED → Next" : "Skip ED") : (hasNext ? "Skip ED" : "Skip End"),
+              style: const TextStyle(color: Colors.white, fontFamily: "Rubik", fontSize: 13.5),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.skip_next_rounded, color: Colors.white, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
   ElevatedButton megaSkipButton() {
-    int posInSec = (provider.controller.position ?? 0 / 1000).toInt();
+    // Fixed operator precedence bug: previously `position ?? (0 / 1000)` compared ms against seconds!
+    final int posInSec = ((provider.controller.position ?? 0) / 1000).toInt();
     final isAtOp =
         dataProvider.state.opSkip != null &&
         posInSec >= dataProvider.state.opSkip!.start &&
@@ -192,35 +244,37 @@ class _MobileControlsState extends State<MobileControls> {
       onPressed: () {
         provider.fastForward(
           isAtOp
-              ? dataProvider.state.opSkip!.end - posInSec
+              ? (dataProvider.state.opSkip!.end - posInSec).clamp(1, 300)
               : isAtEd
-              ? dataProvider.state.edSkip!.end - posInSec
-              : megaSkipDuration!,
+              ? (dataProvider.state.edSkip!.end - posInSec).clamp(1, 300)
+              : (megaSkipDuration ?? 85),
         );
       },
       style: ElevatedButton.styleFrom(
-        backgroundColor: Color.fromARGB(68, 0, 0, 0),
+        backgroundColor: Color.fromARGB(110, 0, 0, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(15),
           side: BorderSide(color: appTheme.accentColor),
         ),
       ),
-      child: Container(
-        height: 50,
+      child: SizedBox(
+        height: 44,
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.only(right: 5),
               child: Text(
                 isAtOp
-                    ? "Skip Op"
+                    ? "Skip Intro"
                     : isAtEd
-                    ? "Skip Ed"
-                    : "+$megaSkipDuration",
-                style: TextStyle(color: Colors.white, fontFamily: "Rubik", fontSize: 17),
+                    ? "Skip Ending"
+                    : "Skip Intro (+${megaSkipDuration ?? 85}s)",
+                style: const TextStyle(color: Colors.white, fontFamily: "Rubik", fontSize: 13.5),
               ),
             ),
-            Icon(Icons.fast_forward_rounded, color: Colors.white),
+            const Icon(Icons.fast_forward_rounded, color: Colors.white, size: 18),
           ],
         ),
       ),

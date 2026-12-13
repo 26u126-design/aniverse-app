@@ -170,6 +170,48 @@ class _DesktopControlsState extends State<DesktopControls> {
               Column(
                 children: [
                   Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () {
+                            final posInSec = ((provider.controller.position ?? 0) / 1000).toInt();
+                            final op = dataProvider.state.opSkip;
+                            final jump = (op != null && posInSec >= op.start && posInSec < op.end)
+                                ? (op.end - posInSec).clamp(1, 300)
+                                : (currentUserSettings?.megaSkipDuration ?? 85);
+                            provider.fastForward(jump);
+                          },
+                          style: TextButton.styleFrom(
+                            backgroundColor: Colors.black.withAlpha(120),
+                            foregroundColor: Colors.white,
+                            side: BorderSide(color: appTheme.accentColor),
+                          ),
+                          icon: const Icon(Icons.fast_forward_rounded, size: 18),
+                          label: const Text("Skip Intro"),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton.icon(
+                          onPressed: () {
+                            if (dataProvider.state.currentEpIndex + 1 < dataProvider.epLinks.length) {
+                              provider.playPreloadedEpisode(dataProvider);
+                            } else {
+                              provider.fastForward(currentUserSettings?.megaSkipDuration ?? 85);
+                            }
+                          },
+                          style: TextButton.styleFrom(
+                            backgroundColor: Colors.black.withAlpha(120),
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white24),
+                          ),
+                          icon: const Icon(Icons.skip_next_rounded, size: 18),
+                          label: const Text("Skip Ending"),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
                     padding: const EdgeInsets.all(10),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

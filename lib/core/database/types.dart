@@ -69,6 +69,7 @@ abstract class DatabaseInfo {
   int? progress;
   int? userScore;
   List<AlternateDatabaseId> get alternateDatabases;
+  List<Map<String, String?>> get streamingEpisodes => const [];
   int? listId;
 }
 

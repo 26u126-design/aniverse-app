@@ -16,6 +16,7 @@ import 'package:animestream/ui/models/providers/infoProvider.dart';
 import 'package:animestream/ui/models/snackBar.dart';
 import 'package:animestream/core/anime/providers/sourceManager.dart';
 import 'package:animestream/ui/models/widgets/cards.dart';
+import 'package:animestream/ui/models/widgets/infoPageWidgets/seasonsBar.dart';
 import 'package:animestream/ui/models/widgets/loader.dart';
 import 'package:animestream/ui/pages/info.dart';
 
@@ -293,6 +294,7 @@ class _InfoMobileState extends State<InfoMobile> {
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: appTheme.backgroundSubColor),
           child: Column(
             children: [
+              SeasonsBar(provider: provider),
               Container(
                 height: 45,
                 margin: EdgeInsets.only(bottom: 10),
@@ -959,71 +961,110 @@ class _InfoMobileState extends State<InfoMobile> {
                         });
                   },
                   child: Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Stack(
-                      children: [
-                        Opacity(
-                          opacity: provider.visibleEpList[provider.currentPageIndex][index]['realIndex'] + 1 >
-                                  provider.watched
-                              ? 1.0
-                              : 0.5,
-                          child: ShaderMask(
-                            blendMode: BlendMode.dstIn,
-                            shaderCallback: (bounds) => LinearGradient(
-                              colors: [appTheme.backgroundColor, Colors.transparent],
-                              stops: [0.6, 0.99],
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                            ).createShader(bounds),
-                            child: Image.network(
-                              provider.visibleEpList[provider.currentPageIndex][index]['epLink'].thumbnail ??
-                                  provider.data.cover,
-                              fit: BoxFit.cover,
-                              width: 165,
-                              height: 110,
-                              errorBuilder: (context, error, stackTrace) {
-                                // Use the cover image incase of an error!
-                                return Image.network(
-                                  provider.data.cover,
-                                  fit: BoxFit.cover,
-                                  width: 165,
-                                  height: 110,
-                                );
-                              },
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Builder(builder: (context) {
+                      final epObj = provider.visibleEpList[provider.currentPageIndex][index]['epLink'];
+                      final epNum = provider.visibleEpList[provider.currentPageIndex][index]['realIndex'] + 1;
+                      final isWatched = epNum <= provider.watched;
+                      final epThumb = (epObj.thumbnail != null && (epObj.thumbnail as String).isNotEmpty)
+                          ? epObj.thumbnail as String
+                          : provider.data.cover;
+                      final epTitle = (epObj.episodeTitle != null && (epObj.episodeTitle as String).trim().isNotEmpty)
+                          ? (epObj.episodeTitle as String).trim()
+                          : null;
+                      final isFiller = epObj.isFiller ?? false;
+
+                      return Row(
+                        children: [
+                          Opacity(
+                            opacity: isWatched ? 0.65 : 1.0,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Stack(
+                                children: [
+                                  Image.network(
+                                    epThumb,
+                                    fit: BoxFit.cover,
+                                    width: 144,
+                                    height: 84,
+                                    errorBuilder: (_, __, ___) => Image.network(
+                                      provider.data.cover,
+                                      fit: BoxFit.cover,
+                                      width: 144,
+                                      height: 84,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: 6,
+                                    bottom: 6,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withAlpha(190),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        "EP $epNum",
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              width: 140,
-                            ),
-                            Column(
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  "Episode ${provider.visibleEpList[provider.currentPageIndex][index]['realIndex'] + 1}",
+                                  epTitle ?? "Episode $epNum",
                                   style: TextStyle(
-                                    color: provider.visibleEpList[provider.currentPageIndex][index]['realIndex'] + 1 >
-                                            provider.watched
-                                        ? appTheme.textMainColor
-                                        : appTheme.textSubColor,
+                                    color: isWatched ? appTheme.textSubColor : appTheme.textMainColor,
                                     fontFamily: "Poppins",
-                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14.5,
+                                    height: 1.25,
                                   ),
-                                  maxLines: 1,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                if (provider.visibleEpList[provider.currentPageIndex][index]['epLink'].isFiller ??
-                                    false)
-                                  Text(
-                                    "filler",
-                                    style: TextStyle(fontFamily: "Rubik", color: appTheme.textSubColor),
-                                  ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Text(
+                                      "Episode $epNum",
+                                      style: TextStyle(fontSize: 11.5, color: appTheme.textSubColor),
+                                    ),
+                                    if (isFiller) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: appTheme.accentColor.withAlpha(45),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          "FILLER",
+                                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: appTheme.accentColor),
+                                        ),
+                                      ),
+                                    ],
+                                    if (isWatched) ...[
+                                      const SizedBox(width: 6),
+                                      Icon(Icons.check_circle_rounded, size: 13, color: appTheme.accentColor),
+                                    ],
+                                  ],
+                                ),
                               ],
                             ),
+                          ),
                             if (provider.selectedSource.supportDownloads)
                               Container(
                                 child: IconButton(
@@ -1052,9 +1093,8 @@ class _InfoMobileState extends State<InfoMobile> {
                             else
                               Container()
                           ],
-                        ),
-                      ],
-                    ),
+                        );
+                    }),
                   ),
                 ),
               ),
