@@ -272,23 +272,19 @@ class _AnimeStreamState extends State<AnimeStream> {
 
           if (currentUserSettings?.materialTheme ?? false) {
             appTheme = scheme;
-            // print("[THEME] Applying Material You Theme");
-          } else {
-            // lmao we can make it follow material theme XD
-            // final t = ThemeData.from(
-            //   colorScheme: ColorScheme.fromSeed(
-            //       seedColor: appTheme.accentColor,
-            //       brightness: (currentUserSettings?.darkMode ?? true) ? Brightness.dark : Brightness.light),
-            // ).colorScheme;
-            // appTheme = AnimeStreamTheme(
-            //   accentColor: t.primary,
-            //   backgroundColor: t.surface,
-            //   backgroundSubColor: t.secondaryContainer,
-            //   textMainColor: t.onSurface,
-            //   textSubColor: t.outline,
-            //   modalSheetBackgroundColor: t.surface,
-            //   onAccent: t.onPrimary,
-            // );
+          } else if (currentUserSettings?.darkMode ?? true) {
+            // Apply cohesive AniVerse dark obsidian + neon violet/pink/cyan palette globally
+            appTheme = AnimeStreamTheme(
+              accentColor: AppColors.primary,
+              backgroundColor: (currentUserSettings?.amoledBackground ?? false)
+                  ? Colors.black
+                  : AppColors.bg,
+              backgroundSubColor: AppColors.surface,
+              textMainColor: Colors.white,
+              textSubColor: AppColors.textMuted,
+              modalSheetBackgroundColor: AppColors.card,
+              onAccent: Colors.white,
+            );
           }
 
           final themeProvider = Provider.of<AppProvider>(context);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:animestream/core/anime/providers/providerDetails.dart';
 import 'package:animestream/core/anime/providers/models.dart';
+import 'package:animestream/core/anime/providers/titleMatcher.dart';
 import 'package:animestream/core/app/logging.dart';
 import 'package:animestream/core/app/runtimeDatas.dart';
 import 'package:animestream/core/commons/enums.dart';
@@ -33,6 +34,11 @@ class InfoProvider extends ChangeNotifier {
 
   String? _foundName;
   String? _manualSearchQuery;
+  double _matchScore = 0.0;
+  bool _isExactMatch = false;
+  bool _isConfidentMatch = false;
+  String? _matchWarning;
+  List<Map<String, String?>> _candidateMatches = [];
 
   MediaStatus? _mediaListStatus;
 
@@ -85,6 +91,13 @@ class InfoProvider extends ChangeNotifier {
 
   /// The name found from the search in the source
   String? get foundName => _foundName;
+
+  /// Title match confidence metadata so UI never silently hides a wrong match
+  double get matchScore => _matchScore;
+  bool get isExactMatch => _isExactMatch;
+  bool get isConfidentMatch => _isConfidentMatch;
+  String? get matchWarning => _matchWarning;
+  List<Map<String, String?>> get candidateMatches => _candidateMatches;
 
   /// Previously used server in the respective provider
   String? get previouslyUsedServer => _previouslyUsedServer;
@@ -346,43 +359,124 @@ class InfoProvider extends ChangeNotifier {
     // _currentPageIndex = _currentPageIndex >= _visibleEpList.length ? _visibleEpList.length-1 : _currentPageIndex;
   }
 
-  Future<void> _search(String query) async {
+  Future<bool> _search(String query, {bool allowLowConfidence = false}) async {
     final sr = await sourceManager.searchInSource(selectedSource.identifier, query);
     if (sr.isEmpty) {
       _foundName = null;
+      _matchScore = 0.0;
+      _isExactMatch = false;
+      _isConfidentMatch = false;
+      _candidateMatches = [];
       notifyListeners();
       throw Exception("Search results were empty!");
     }
 
-    //to find a exact match
-    List<Map<String, String?>> match = sr.where((e) => e['name'] == query).toList();
-    if (match.isEmpty) match = sr;
-    final links = await sourceManager.getAnimeEpisodes(selectedSource.identifier, match[0]['alias']!);
+    final targetTitles = <String>[
+      if (_manualSearchQuery != null && _manualSearchQuery!.trim().isNotEmpty) _manualSearchQuery!,
+      if (data.title['english'] != null) data.title['english']!,
+      if (data.title['romaji'] != null) data.title['romaji']!,
+      if (data.title['native'] != null) data.title['native']!,
+    ];
+
+    final ranked = TitleMatcher.rankResults(sr, targetTitles);
+    if (ranked.isEmpty) {
+      throw Exception("No comparable search results!");
+    }
+
+    final best = ranked.first;
+    _matchScore = best.score;
+    _isExactMatch = best.isExact;
+    _isConfidentMatch = best.isConfident;
+    _candidateMatches = ranked.take(6).map((r) => r.item).toList();
+
+    // NEVER silently auto-load episodes for a wrong show (e.g. "Dragon Ball Super"
+    // when the user clicked "Dragon Ball Super: Beerus")!
+    if (!best.isConfident && !allowLowConfidence) {
+      _foundName = null;
+      _epLinks = [];
+      _visibleEpList = [[]];
+      _currentPageIndex = 0;
+      _matchWarning =
+          'No exact match found on ${selectedSource.name}. Pick the right show below or switch source.';
+      _epSearcherror = true;
+      notifyListeners();
+      return false;
+    }
+
+    final alias = best.item['alias'];
+    if (alias == null || alias.isEmpty) {
+      throw Exception("Matched item had an empty alias!");
+    }
+
+    _matchWarning = null;
+    final links = await sourceManager.getAnimeEpisodes(selectedSource.identifier, alias);
     paginate(links);
-    _foundName = match[0]['name'];
+    _foundName = best.item['name'];
+    _epSearcherror = false;
     notifyListeners();
+    return true;
+  }
+
+  /// Directly loads episodes for a user-selected candidate match from the warning list.
+  Future<void> selectCandidate(Map<String, String?> item) async {
+    final alias = item['alias'];
+    if (alias == null || alias.isEmpty) return;
+    _epSearcherror = false;
+    _matchWarning = null;
+    _foundName = null;
+    notifyListeners();
+    try {
+      final links = await sourceManager.getAnimeEpisodes(selectedSource.identifier, alias);
+      paginate(links);
+      _foundName = item['name'];
+      _isConfidentMatch = true;
+      _matchScore = 1.0;
+      _manualSearchQuery = item['name'];
+      await saveAnimeSpecificPreference(
+        id.toString(),
+        AnimeSpecificPreference(manualSearchQuery: item['name']),
+      );
+      notifyListeners();
+    } catch (err) {
+      Logs.app.log("[SELECT CANDIDATE] $err");
+      _epSearcherror = true;
+      _matchWarning = 'Failed to load episodes for ${item['name'] ?? 'selected title'}.';
+      notifyListeners();
+    }
   }
 
   Future<void> getEpisodes() async {
     _foundName = null;
     _epSearcherror = false;
+    _matchWarning = null;
+    _candidateMatches = [];
     try {
       String searchTitle = data.title['english'] ?? data.title['romaji'] ?? '';
       if (_manualSearchQuery != null) {
         searchTitle = _manualSearchQuery!;
       }
-      await _search(searchTitle);
+      final ok = await _search(searchTitle, allowLowConfidence: _manualSearchQuery != null);
+      if (ok) return;
+
+      // Try romaji title if different and not manually overridden
+      final romajiTitle = data.title['romaji'];
+      if (_manualSearchQuery == null && romajiTitle != null && romajiTitle != searchTitle) {
+        try {
+          final romajiOk = await _search(romajiTitle);
+          if (romajiOk) return;
+        } catch (e) {
+          Logs.app.log(e.toString());
+        }
+      }
     } catch (err) {
       Logs.app.log(err.toString());
 
       // try again with romaji title if english title failed
-
       final hasEnglishTitle = data.title['english'] != null;
       final didUseManualQuery = _manualSearchQuery != null;
 
       final romajiTitle = data.title['romaji'];
       if (hasEnglishTitle && !didUseManualQuery && romajiTitle != null && romajiTitle != data.title['english']) {
-        // try once more with romaji title if english title failed and romaji is different
         try {
           await _search(romajiTitle);
           return;

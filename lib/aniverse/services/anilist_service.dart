@@ -95,6 +95,7 @@ class AniListService {
   static const List<AnimeItem> fallbackAnime = [
     AnimeItem(
       malId: 52991,
+      anilistId: 154587,
       title: "Frieren: Beyond Journey's End",
       type: 'TV',
       episodes: 28,
@@ -108,6 +109,7 @@ class AniListService {
     ),
     AnimeItem(
       malId: 16498,
+      anilistId: 16498,
       title: 'Attack on Titan',
       type: 'TV',
       episodes: 25,
@@ -121,6 +123,7 @@ class AniListService {
     ),
     AnimeItem(
       malId: 5114,
+      anilistId: 5114,
       title: 'Fullmetal Alchemist: Brotherhood',
       type: 'TV',
       episodes: 64,
@@ -134,6 +137,7 @@ class AniListService {
     ),
     AnimeItem(
       malId: 21,
+      anilistId: 21,
       title: 'One Piece',
       type: 'TV',
       episodes: 1122,

@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:animestream/core/anime/providers/models.dart';
+import 'package:animestream/core/anime/providers/titleMatcher.dart';
 import 'package:animestream/core/app/runtimeDatas.dart';
+import 'package:animestream/core/commons/enums.dart';
+import 'package:animestream/core/database/database.dart';
+import 'package:animestream/core/database/anilist/anilist.dart';
 import 'package:animestream/core/database/handler/handler.dart';
 import 'package:animestream/core/downloader/downloadManager.dart';
 import 'package:animestream/ui/models/playerControllers/betterPlayer.dart';
@@ -46,21 +50,44 @@ class AnimestreamBridge {
 
   /// Opens an AnimeItem using the right backend path:
   /// - Regular AniList/MAL anime -> Animestream's real Info page (all scrapers, player, downloads, sync).
+  /// - If `anilistId` is missing and active DB is AniList, resolves via AniList search + TitleMatcher
+  ///   instead of blindly passing a MAL ID (which opens the wrong anime).
   /// - Open-license or Internet Archive direct MP4 -> handled via callback to WatchRoom.
-  static void openAnime(
+  static Future<void> openAnime(
     BuildContext context,
     AnimeItem anime, {
     required ValueChanged<AnimeItem> onOpenDirectStream,
     bool openToWatch = false,
-  }) {
+  }) async {
     if (anime.isOpenLicense || anime.isArchive) {
       onOpenDirectStream(anime);
       return;
     }
-    final id = anime.anilistId ?? anime.malId;
-    if (id > 0) {
-      openAnimeInfo(context, id, openToWatch: openToWatch);
-    } else {
+
+    int? id = anime.anilistId;
+    final activeDb = currentUserSettings?.database ?? Databases.anilist;
+
+    if (id == null && activeDb == Databases.anilist && anime.title.trim().isNotEmpty) {
+      try {
+        final results = await Anilist().search(anime.title);
+        final candidates = results
+            .map((r) => {
+                  'name': r.title['english'] ?? r.title['romaji'] ?? '',
+                  'alias': r.id.toString(),
+                })
+            .toList();
+        final ranked = TitleMatcher.rankResults(candidates, [anime.title]);
+        if (ranked.isNotEmpty && ranked.first.isConfident) {
+          id = int.tryParse(ranked.first.item['alias'] ?? '');
+        }
+      } catch (_) {}
+    }
+
+    id ??= activeDb == Databases.mal ? anime.malId : null;
+
+    if (id != null && id > 0 && context.mounted) {
+      await openAnimeInfo(context, id, openToWatch: openToWatch);
+    } else if (context.mounted) {
       onOpenDirectStream(anime);
     }
   }

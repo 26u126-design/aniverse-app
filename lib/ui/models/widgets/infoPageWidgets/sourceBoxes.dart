@@ -19,12 +19,21 @@ class SourceSideWidget extends StatelessWidget {
     Color statusColor;
 
     if (provider.foundName != null) {
-      bool isMatched = (provider.foundName == provider.data.title['english']) ||
-          (provider.foundName == provider.data.title['romaji']);
+      final isExact = provider.isExactMatch;
+      final isConfident = provider.isConfidentMatch;
+      final pct = (provider.matchScore * 100).round();
 
-      sourceMatchString = "Matching title ${isMatched ? "found" : "not found"}";
-      statusIcon = isMatched ? Icons.check_circle_rounded : Icons.error_rounded;
-      statusColor = isMatched ? appTheme.accentColor : Colors.orange.shade400;
+      sourceMatchString = isExact
+          ? "Exact match found"
+          : isConfident
+              ? "Close match ($pct%)"
+              : "Uncertain match ($pct%) — verify title";
+      statusIcon = isConfident ? Icons.check_circle_rounded : Icons.warning_amber_rounded;
+      statusColor = isConfident ? appTheme.accentColor : Colors.orange.shade400;
+    } else if (provider.matchWarning != null) {
+      sourceMatchString = "No exact match on ${provider.selectedSource.name}";
+      statusIcon = Icons.warning_amber_rounded;
+      statusColor = Colors.orange.shade400;
     } else {
       statusIcon = Icons.search_rounded;
       statusColor = appTheme.textMainColor.withAlpha(153);
@@ -333,6 +342,64 @@ class SourceSideWidget extends StatelessWidget {
                 ],
               ),
             ),
+            if (provider.foundName != null || provider.matchWarning != null)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.black.withAlpha(45),
+                  border: Border(top: BorderSide(color: Colors.white.withAlpha(18))),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (provider.matchWarning != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          provider.matchWarning!,
+                          style: TextStyle(fontSize: 12, color: Colors.orange.shade300, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    if (provider.candidateMatches.isNotEmpty && provider.foundName == null) ...[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: provider.candidateMatches.take(5).map((item) {
+                          final label = item['name'] ?? item['alias'] ?? 'Unknown';
+                          return ActionChip(
+                            avatar: const Icon(Icons.play_circle_outline_rounded, size: 15),
+                            label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            onPressed: () => provider.selectCandidate(item),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          final selected = await showModalBottomSheet<Map<String, String?>>(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) => ManualSearchSheet(
+                              searchString: provider.data.title['english'] ?? provider.data.title['romaji'] ?? '',
+                              source: provider.selectedSource.identifier,
+                              anilistId: provider.id.toString(),
+                            ),
+                          );
+                          if (selected != null) {
+                            await provider.selectCandidate(selected);
+                          }
+                        },
+                        icon: const Icon(Icons.edit_note_rounded, size: 16),
+                        label: const Text("Wrong anime? Pick match"),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -355,12 +422,21 @@ class SourceBodyWidget extends StatelessWidget {
     Color statusColor;
 
     if (provider.foundName != null) {
-      bool isMatched = (provider.foundName == provider.data.title['english']) ||
-          (provider.foundName == provider.data.title['romaji']);
+      final isExact = provider.isExactMatch;
+      final isConfident = provider.isConfidentMatch;
+      final pct = (provider.matchScore * 100).round();
 
-      sourceMatchString = "Matching title ${isMatched ? "found" : "not found"}";
-      statusIcon = isMatched ? Icons.check_circle_rounded : Icons.error_rounded;
-      statusColor = isMatched ? appTheme.accentColor : Colors.orange.shade400;
+      sourceMatchString = isExact
+          ? "Exact match found"
+          : isConfident
+              ? "Close match ($pct%)"
+              : "Uncertain match ($pct%) — verify title";
+      statusIcon = isConfident ? Icons.check_circle_rounded : Icons.warning_amber_rounded;
+      statusColor = isConfident ? appTheme.accentColor : Colors.orange.shade400;
+    } else if (provider.matchWarning != null) {
+      sourceMatchString = "No exact match on ${provider.selectedSource.name}";
+      statusIcon = Icons.warning_amber_rounded;
+      statusColor = Colors.orange.shade400;
     } else {
       statusIcon = Icons.search_rounded;
       statusColor = appTheme.textMainColor.withAlpha(153);
@@ -663,6 +739,64 @@ class SourceBodyWidget extends StatelessWidget {
                 ],
               ),
             ),
+            if (provider.foundName != null || provider.matchWarning != null)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.black.withAlpha(45),
+                  border: Border(top: BorderSide(color: Colors.white.withAlpha(18))),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (provider.matchWarning != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          provider.matchWarning!,
+                          style: TextStyle(fontSize: 12, color: Colors.orange.shade300, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    if (provider.candidateMatches.isNotEmpty && provider.foundName == null) ...[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: provider.candidateMatches.take(5).map((item) {
+                          final label = item['name'] ?? item['alias'] ?? 'Unknown';
+                          return ActionChip(
+                            avatar: const Icon(Icons.play_circle_outline_rounded, size: 15),
+                            label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            onPressed: () => provider.selectCandidate(item),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () async {
+                          final selected = await showModalBottomSheet<Map<String, String?>>(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) => ManualSearchSheet(
+                              searchString: provider.data.title['english'] ?? provider.data.title['romaji'] ?? '',
+                              source: provider.selectedSource.identifier,
+                              anilistId: provider.id.toString(),
+                            ),
+                          );
+                          if (selected != null) {
+                            await provider.selectCandidate(selected);
+                          }
+                        },
+                        icon: const Icon(Icons.edit_note_rounded, size: 16),
+                        label: const Text("Wrong anime? Pick match"),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
